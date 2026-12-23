@@ -4665,6 +4665,36 @@ the Kerberos symbols for the in-kernel SMB/NFS stack
 `CRYPTO_CTS`, `CRYPTO_CAMELLIA` as modules). Rebuilt and repackaged with
 `LOCALVERSION=`; the Duo device tree did not change (same `.dtb`).
 
+### Base version bump: v6.18.59 -> v6.18.71; CPU0 workaround now 100000 nops
+
+v6.18.59 -> v6.18.71 went in as one single-parent "Merge upstream" commit
+made by a 3-way tree merge, with no conflicts in the board code. The release
+`.config` also gained `IP_MULTIPLE_TABLES=y`, `OVPN=m` (pulling in
+`STREAM_PARSER=y`), the USB-ethernet drivers as modules (`AX8817X`,
+`AX88179_178A` moved from built in; `RTL8152`, `LAN78XX`, `SMSC75XX/95XX`,
+`DM9601`, `SR9700/9800`, `MCS7830`, `CH9200`, `AQC111` added) and, from
+`olddefconfig`, `ARM64_ERRATUM_2738461=y` and
+`ARM64_WORKAROUND_BROKEN_AMU_CORECNT=y`.
+
+With the 100 nops in `do_idle()` the Duo hung again on almost every boot,
+with the old signature (`port 0 is not capable of FBS`, then an RCU stall
+with CPU0 in `arch_local_irq_enable()` inside `do_idle()`, or the output
+stopping during the deferred `ahci_rtd1295` probe). Tried on real hardware:
+
+- `.sched.text` pinned to the cache-line offset of the two verified builds
+  (v6.18.56 `#222` and v6.18.59, which both start it at 64n + 12 with
+  `__schedule()` 64-byte aligned, while v6.18.71 had moved it 4 bytes): hung.
+- 1000 nops: hung. 10000 nops: hung. Each of these moves all the code behind
+  `do_idle()` by kilobytes, so the layout around the idle path changed a lot.
+- **100000 nops: 5/5 clean cold boots.**
+
+Since the large layout shifts did not help and the 100000-nop block takes
+roughly 40-70 us per `do_idle()` entry, it most likely works as a delay
+before the idle loop rather than as a layout perturbation, the way the
+`usleep_range()` workaround did before v6.18.52. The cost is about 400 KB of
+kernel code and that time once per entry into the idle loop, on the idle path
+only. More boots and a long idle/load run are still to be done.
+
 ## Not yet confirmed / not yet ported
 
 - **eMMC DMA** — forced to PIO (`DW_MMC_QUIRK_NO_DMA`, see Progress log
