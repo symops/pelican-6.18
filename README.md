@@ -4693,7 +4693,10 @@ roughly 40-70 us per `do_idle()` entry, it most likely works as a delay
 before the idle loop rather than as a layout perturbation, the way the
 `usleep_range()` workaround did before v6.18.52. The cost is about 400 KB of
 kernel code and that time once per entry into the idle loop, on the idle path
-only. More boots and a long idle/load run are still to be done.
+only. Tested on Duo hardware afterwards: more cold boots, idle and load runs,
+temperature and power, RTC, an ASIX AX88772A USB adapter, WireGuard/OVPN
+modules, policy routing, SATA, USB rescue boot, poweroff and reboot. The
+same 100000 nops also boot cleanly on Monarch (symops/monarch-6.18).
 
 ## Not yet confirmed / not yet ported
 
